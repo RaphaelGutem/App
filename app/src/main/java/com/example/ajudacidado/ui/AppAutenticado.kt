@@ -5,11 +5,13 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import com.example.ajudacidado.BuildConfig
+import com.example.ajudacidado.data.local.DatabaseProvider
 import com.example.ajudacidado.data.remote.AssistenteHttp
 import com.example.ajudacidado.data.repository.DemandaContaRepository
 import com.example.ajudacidado.domain.model.*
@@ -53,12 +55,19 @@ import java.util.UUID
 }
 
 @Composable private fun AreaConta(usuario: UsuarioConta, conta: ContaViewModel, operacao: EstadoOperacaoConta,
-    repository: DemandaContaRepository) {
+                                  repository: DemandaContaRepository) {
     val store = remember { ViewModelStore() }
     DisposableEffect(store) { onDispose { store.clear() } }
     val vm = remember { ViewModelProvider(store, DemandaViewModelFactory(repository))[DemandaViewModel::class.java] }
+    val context = LocalContext.current
+    val chatDao = remember { DatabaseProvider.getDatabase(context).chatDao() }
+    val urlAssistente = BuildConfig.AI_PROXY_URL.ifBlank {
+        "http://192.168.101.72:8000/api/v1/assistente"
+    }
     val nova = remember { ViewModelProvider(store, NovaDemandaViewModelFactory(
-        BuildConfig.AI_PROXY_URL.takeIf { it.isNotBlank() }?.let { AssistenteHttp(it) }
+        urlAssistente.takeIf { it.isNotBlank() }?.let { AssistenteHttp(it) },
+        chatDao,
+        usuario.uid
     ))[NovaDemandaViewModel::class.java] }
     val demandas by repository.demandas.collectAsState(emptyList())
     val pendencias by repository.pendencias.collectAsState(emptyList())
